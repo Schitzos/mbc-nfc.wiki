@@ -1,114 +1,77 @@
-# 4. Security — Silent Shield
+# Security & Silent Shield
 
-## Overview
+## Security Baseline
 
-Silent Shield is the encryption system that protects member data on the NFC card. Without it, anyone with a generic NFC reader app could see member identity, balance, and transaction history.
+OWASP MASVS-inspired mobile security adapted for frontend-only assessment:
+- NFC card payload privacy
+- Offline state integrity
+- Safe logging (no sensitive data exposure)
+- Safe read/write failure handling
 
-## What Silent Shield Does
+## Silent Shield v1
 
-- **Encrypts** all sensitive card data before writing to the NFC tag
-- **Authenticates** the data so any tampering is detected on read
-- **Prevents** generic NFC apps from seeing member information
+Production-grade authenticated encryption for NFC card payload.
 
-## How It Works
+### Envelope Structure
 
-### Encryption Method
+```
+MBC1 (4 bytes) + version (1) + kid (1) + alg (1) + IV (12) + authTag (16) + ciphertext
+```
 
-- **Algorithm:** AES-256-GCM (authenticated encryption)
-- **Library:** `react-native-quick-crypto` (native-backed, not JavaScript-only)
-- **Mode:** Encrypt-then-authenticate in a single operation (GCM provides both)
+- **Algorithm**: AES-256-GCM via `react-native-quick-crypto`
+- **Fresh IV**: Random 12-byte nonce per encryption
+- **Integrity**: GCM authentication tag catches any tampering
+- **Key ID**: Supports future key rotation
 
 ### What's Protected
 
 | Data | Protection |
 |------|-----------|
-| Member identity | Encrypted — not visible to external readers |
-| Balance | Encrypted — not visible to external readers |
-| Transaction logs | Encrypted — amounts and details hidden |
-| Activity session | Encrypted — check-in state hidden |
-| Card ID | Encrypted — not exposed in plain form |
+| Member identity | Encrypted, never plain text |
+| Balance | Encrypted |
+| Visit status & timestamps | Encrypted |
+| Transaction logs | Encrypted |
+| Write counter | Encrypted |
 
-### Binary Envelope Format
+### Capacity (NTAG215)
 
-The NFC card stores a binary envelope (not readable text):
+- Raw memory: 504 bytes
+- NDEF capacity: 480 bytes
+- Worst-case payload (5 logs): 362 bytes ✅
+- Envelope overhead: 35 bytes
 
-```
-┌─────────┬─────────┬─────┬─────┬──────┬──────────┬────────────┐
-│ MBC1    │ Version │ KID │ Alg │ IV   │ Auth Tag │ Ciphertext │
-│ 4 bytes │ 1 byte  │ 1 B │ 1 B │ 12 B │ 16 bytes │ variable   │
-└─────────┴─────────┴─────┴─────┴──────┴──────────┴────────────┘
-```
+### Validation on Read
 
-- **MBC1** — magic bytes identifying this as an MBC payload
-- **Version** — envelope format version
-- **KID** — key identifier (for future key rotation)
-- **Alg** — algorithm identifier
-- **IV** — initialization vector (unique per write, prevents replay)
-- **Auth Tag** — integrity proof (detects any modification)
-- **Ciphertext** — the encrypted compact payload
+1. Verify `MBC1` magic marker
+2. Check envelope version
+3. Decrypt with AES-256-GCM (key from `kid`)
+4. If decrypt fails → `CARD_TAMPERED`
+5. Validate schema, balance ≥ 0, status, timestamps, log count ≤ 5
 
-Total overhead: 35 bytes. Worst-case full payload: 362 bytes (fits NTAG215's 504-byte capacity).
+### Security Rules
 
-## Tamper Detection
+- Generic NFC apps cannot read sensitive fields
+- No plain JSON, Base64-only, or XOR obfuscation
+- Debug logs never expose decoded payloads or keys
+- Local ledger uses masked member references only
+- Demo AES key is app-bundled (documented as demo-only)
+- Production requires secure provisioning / Android Keystore
 
-Every time the app reads a card, it:
+## Error Codes
 
-1. Checks for the `MBC1` magic bytes
-2. Verifies the envelope version is supported
-3. Decrypts using the correct key
-4. Validates the GCM authentication tag
+| Code | Meaning |
+|------|---------|
+| CARD_TAMPERED | Decrypt/integrity failure |
+| CARD_UNSUPPORTED | Unknown payload format |
+| CARD_CAPACITY_INSUFFICIENT | Payload too large for tag |
+| WRITE_FAILED | NFC write threw exception |
+| READ_FAILED | NFC read failed |
 
-If **any** of these fail, the card is rejected as `CARD_TAMPERED`. The app shows:
+## Production Hardening (Future)
 
-> "Card data is invalid or modified. Please go to Station."
-
-Tampered cards cannot be reset through the normal flow — they require Station intervention with a fresh registration.
-
-## What Generic NFC Readers See
-
-When someone scans an MBC card with a generic NFC app (like NFC Tools), they see:
-
-- Binary data with no readable fields
-- No member name, no balance, no transaction amounts
-- Just the `MBC1` header followed by encrypted bytes
-
-## Key Management
-
-### Assessment/Demo Mode (Current)
-
-- An app-bundled demo AES key is used
-- Clearly documented as demo-only
-- Acceptable for the assessment build
-
-### Production (Future)
-
-- Keys must move to secure provisioning
-- Android hardware-backed Keystore for key storage
-- Fleet key rotation capability
-- No keys committed to the repository
-
-## Security Rules Enforced
-
-| Rule | Implementation |
-|------|---------------|
-| No plain text sensitive data on card | Silent Shield encrypts all sensitive fields |
-| No sensitive data in logs | Redacted in all log output |
-| No full member ID on screens | Masked/short reference only |
-| Validate before every operation | Decrypt + integrity check on every read |
-| Reject malformed payloads | Version, structure, and field validation |
-| Clean up NFC sessions | Always close session after success/error/cancel |
-| Capacity check before write | Block with `CARD_CAPACITY_INSUFFICIENT` if too large |
-
-## Prototype vs. Production
-
-| Capability | Prototype (Current) | Production (Future) |
-|-----------|--------------------|--------------------|
-| Encryption | ✅ AES-256-GCM | ✅ AES-256-GCM |
-| Tamper detection | ✅ GCM auth tag | ✅ GCM auth tag |
-| Key storage | App-bundled demo key | Hardware-backed Keystore |
-| Key rotation | Not implemented | Fleet key rotation |
-| Operator auth | Not implemented | PIN/biometric |
-| Backend reconciliation | Not implemented | Audit sync |
-| Card physical authenticity | Not verified | Hardware attestation |
-
-The prototype provides real encryption and real tamper detection. The production gaps are about key management and operational controls, not about the strength of the cryptography itself.
+- Fleet key provisioning and rotation
+- Backend audit and reconciliation
+- Operator authentication
+- Card authenticity verification
+- Privacy/retention policy
+- App integrity protections

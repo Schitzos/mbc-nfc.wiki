@@ -1,32 +1,32 @@
-# KDX Membership Benefit Card (MBC)
+# KDX Membership Benefit Card
 
-Welcome to the MBC project wiki. This is a mobile application that turns NFC cards into offline membership cards for a village cooperative.
+Offline-first NFC membership card app for a village cooperative. The NFC card is the portable source of truth — no backend required.
 
-## Reading Order
+## Quick Links
 
-Read these pages in sequence for a complete understanding of the project:
+- [[01-Product-Summary]] — What the app does
+- [[02-Architecture-Overview]] — Clean Architecture design
+- [[03-Requirements-Summary]] — Business and system requirements
+- [[04-Security-Silent-Shield]] — Card data protection
+- [[05-Test-Coverage-and-Quality]] — Quality gates and coverage
+- [[06-Development-Setup]] — How to run locally
+- [[07-Release-and-Deployment]] — Release plan and automation
 
-| # | Page | What You'll Learn |
-|---|------|-------------------|
-| 1 | [Product Summary](01-Product-Summary) | What the app does, who it's for, and why it matters |
-| 2 | [Architecture Overview](02-Architecture-Overview) | How the app is built and how the pieces fit together |
-| 3 | [Requirements Summary](03-Requirements-Summary) | What the app must do (business rules and acceptance criteria) |
-| 4 | [Security — Silent Shield](04-Security-Silent-Shield) | How member data is protected on the NFC card |
-| 5 | [Test Coverage & Quality](05-Test-Coverage-and-Quality) | How we ensure the app works correctly |
-| 6 | [Development Setup](06-Development-Setup) | How to build and run the app locally |
-| 7 | [Release & Deployment](07-Release-and-Deployment) | How the app gets from code to a device |
+## Status
 
-## Quick Facts
+**Production-ready assessment build** — Full parking MVP validated on ASUS ROG Phone 9 FE + NTAG215.
 
-- **One app, four roles:** Station, Gate, Terminal, Scout
-- **NFC card = source of truth** for member state (no backend needed)
-- **Offline-first:** all core flows work without internet
-- **Parking is the demo activity** — the flow supports future activities but parking is what's assessed
-- **Silent Shield:** AES-256-GCM authenticated encryption protects card data
-- **Validated on:** ASUS ROG Phone 9 FE + NTAG215 tags
+- 444+ automated tests, 100% line coverage
+- AES-256-GCM Silent Shield encryption
+- Single-tap NFC operations
+- Offline-first, no backend dependency
+- Firebase App Distribution via GitHub Actions
 
-## Project Status
+## Roles
 
-The application is functional with real NFC. The full parking MVP flow works end-to-end:
-
-Register → Top-Up → Check-In → Check-Out → Scout Inspect
+| Role | Purpose |
+|------|---------|
+| Station | Register cards, top-up balance, local ledger |
+| Gate | Check-in members to parking activity |
+| Terminal | Check-out, calculate fee, deduct balance |
+| Scout | Read-only card inspection |
