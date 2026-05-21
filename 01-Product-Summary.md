@@ -14,25 +14,44 @@ One mobile app with four roles:
 
 | Role | What It Does |
 |------|-------------|
-| **Station** | Register new member cards, top up balance, view local audit ledger |
-| **Gate** | Check members into parking (writes entry timestamp to card) |
-| **Terminal** | Check members out, calculate duration/fee, deduct balance |
-| **Scout** | Read-only inspection of card balance, status, and history |
+| **Station** | Register new member cards, top up balance (with Rp 5M cap), view local audit ledger. Uses SegmentedControl to switch between Register and Top Up modes. |
+| **Gate** | Check members into parking. Supports **Simulation Mode** — operator can set a past entry time for testing/demo without waiting real parking duration. |
+| **Terminal** | Check members out, calculate duration/fee (Rp 2.000/started hour), deduct balance. Detects simulation sessions and skips deduction, showing fee as "(not deducted)". |
+| **Scout** | Read-only inspection of card balance, status, and history. Shows "(S)" suffix for simulation check-ins. |
 
 ## Key Facts
 
 - **Tariff**: Rp 2.000 per started hour (parking MVP)
-- **Card**: NTAG215 NFC tag
+- **Balance Cap**: Rp 5.000.000 maximum card balance
+- **Card**: NTAG215 NFC tag (480 bytes NDEF capacity)
+- **Payload**: 362 bytes worst-case encrypted (fits comfortably)
 - **Security**: AES-256-GCM encrypted payload (Silent Shield)
 - **Offline**: All core flows work without internet
 - **Platform**: Android (ASUS ROG Phone 9 FE validated)
 - **Coverage**: 100% (444+ tests, 65 suites)
+- **Simulation**: Dev-only mode at Gate for demo/testing
 
 ## Flow
 
 ```
 Register → Top-Up → Check-In (Gate) → Check-Out (Terminal) → Inspect (Scout)
 ```
+
+### Simulation Flow
+
+```
+Gate (Simulation ON, past time) → Check-Out (Terminal) → Fee shown but NOT deducted
+```
+
+## Key Business Changes (Phase 9B/9C)
+
+| Feature | Description |
+|---------|-------------|
+| Simulation Mode | Gate can set past entry time; Terminal skips deduction for simulated sessions |
+| Balance Cap | Top-up rejects amounts that would exceed Rp 5.000.000 |
+| Registration Safety | Already-registered cards show confirm dialog (Wipe & Re-register / Skip) |
+| RadarZone | Shared animated NFC trigger component on all 4 role screens |
+| ScreenHeader | Consistent header with title, subtitle, colored badge, back navigation |
 
 ## Out of Scope
 

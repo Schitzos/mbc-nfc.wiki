@@ -3,7 +3,7 @@
 ## Release Automation
 
 - **Channel**: Firebase App Distribution
-- **Trigger**: Merge to `main` → GitHub Actions builds debug APK → uploads to Firebase
+- **Trigger**: `workflow_dispatch` on `main` → GitHub Actions builds APK → uploads to Firebase
 - **Workflow**: `.github/workflows/build.yml`
 
 ## Branch Strategy
@@ -17,15 +17,40 @@
 ## Merge Flow
 
 1. Feature work in `feature/*` branch
-2. PR into `develop` (requires QA evidence + tests)
-3. Promotion MR from `develop` → `main`
-4. Merge to `main` triggers Firebase App Distribution
+2. PR into `develop` (requires QA evidence + tests + coverage)
+3. Promotion MR from `develop` → `main` (PO merges)
+4. `workflow_dispatch` on `main` triggers Firebase App Distribution
+
+## CI/CD Pipeline Stages
+
+```
+┌───────────┐     ┌──────┐
+│ unit_test │     │ lint │    (parallel)
+└─────┬─────┘     └──┬───┘
+      └───────┬───────┘
+              ▼
+    ┌───────────────────────┐
+    │  vulnerability_scan   │    npm audit --audit-level=high
+    └─────────┬─────────────┘
+              ▼
+    ┌───────────────────────┐
+    │     sonarcloud         │    Coverage + code quality
+    └─────────┬─────────────┘
+              ▼  (only on workflow_dispatch + main)
+    ┌───────────────────────┐
+    │      build_apk         │    Bundle JS → Gradle assembleDebug
+    └─────────┬─────────────┘
+              ▼
+    ┌───────────────────────┐
+    │    distribute_apk      │    Upload to Firebase "testers" group
+    └───────────────────────┘
+```
 
 ## Quality Gates
 
 Before merge to `develop`:
-- Unit tests pass
-- Coverage ≥ 90% (actual: 100%)
+- Unit tests pass (444+)
+- Coverage ≥ 99% (actual: 100%)
 - QA screenshot evidence attached
 - No unresolved blocker defects
 
@@ -35,16 +60,23 @@ Before release:
 - Full QA use-case evidence package
 - Demo captures ready
 
-## Milestones
+## Execution Phases (All Complete)
 
-| Milestone | Scope | Status |
-|-----------|-------|--------|
-| M0 | Repository baseline | ✅ Done |
-| M1 | Architecture skeleton | ✅ Done |
-| M2 | Offline card rules | ✅ Done |
-| M3 | Role use cases | ✅ Done |
-| M4 | NFC + Silent Shield | ✅ Done |
-| M5 | UI + Demo hardening | ✅ Done |
+| Phase | Focus | Status |
+|-------|-------|--------|
+| 0 | Project setup & specs | ✅ |
+| 1 | Core domain foundation | ✅ |
+| 2 | Station feature | ✅ |
+| 3 | Gate feature | ✅ |
+| 4 | Terminal feature | ✅ |
+| 5 | Scout feature | ✅ |
+| 6 | Shared app experience | ✅ |
+| 7 | Quality & verification | ✅ |
+| 8 | Real NFC integration | ✅ |
+| 9 | Design hardening (RadarZone, ScreenHeader) | ✅ |
+| 9B | **Simulation mode** | ✅ |
+| 9C | **Balance cap, registration safety, vibrant theme** | ✅ |
+| 10 | Demo & submission | 🔄 Pending |
 
 ## Deliverables
 
@@ -52,17 +84,20 @@ Before release:
 - Working app (no crashes in demo flows)
 - Demo evidence (screenshots/video)
 - Technical + non-technical documentation
-- Presentation (UI/UX, design, construction, quality, deployment, security)
+- 6 explainer documents (`docs/explainer/`)
+- Presentation (`docs/PRESENTATION.md`)
 - APK via Firebase App Distribution
+- GitHub Wiki (this wiki)
 
 ## Demo Readiness
 
 - [x] NTAG215 tags prepared
 - [x] Android device validated (ASUS ROG 9 FE)
-- [x] Station register/top-up tested
-- [x] Gate check-in tested
-- [x] Terminal checkout tested
+- [x] Station register/top-up tested (incl. balance cap)
+- [x] Gate check-in tested (real + simulation)
+- [x] Terminal checkout tested (real + simulation)
 - [x] Insufficient balance tested
-- [x] Scout inspection tested
+- [x] Scout inspection tested (incl. simulation markers)
+- [x] Registration safety tested (wipe & re-register)
 - [x] Generic NFC read confirms encrypted payload
 - [x] npm audit clean
